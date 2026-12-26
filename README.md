@@ -1,189 +1,532 @@
-# PlaceTrack — Placement Management Portal
+# PlaceTrack – Placement Management Portal
 
-A full-stack campus placement management portal built with **Java 21 + Spring Boot 4.2 + Spring Security (JWT)** on the backend, **React 19 + Vite + Axios + Recharts** on the frontend, and **MySQL** for persistence.
+A full-stack web application designed to simplify and manage campus placement activities. PlaceTrack provides separate interfaces for students and administrators to manage student profiles, companies, job opportunities, placement announcements, and job applications.
 
-## Main Features
+Built using **Java 21, Spring Boot, React.js, MySQL, and Docker**.
 
-- **Authentication & Authorization**: BCrypt password hashing, stateless JWT authentication (plain-string token response on login), case-insensitive email normalization, password change endpoint (`PUT /api/auth/change-password`), automatic expired-token logout on the frontend, and strict `STUDENT` / `ADMIN` role separation.
-- **Admin Student Management**: Create (with login sync), view, search/filter by name, email, department, and minimum CGPA, edit, and cascade-delete students with inline confirmation.
-- **Admin Company Management**: Create, view details, search/filter by keyword and location, edit, and safely delete companies (`409 Conflict` when jobs exist).
-- **Admin Job Management**: Create, view details, search/filter by title/company/location/type/status, edit, manage eligibility, required skills, application deadline, and active/inactive status. Jobs with existing applications cannot be deleted (`409 Conflict`) — mark them inactive instead.
-- **Admin Placement Management**: Standalone placement drive/announcement module with drive status (`UPCOMING`, `ONGOING`, `COMPLETED`, `CANCELLED`), drive date, registration deadline validation, eligibility, skills, and visibility toggle (inactive announcements are hidden from students).
-- **Student Job Search & Filtering**: Search by title, company, and required skills; filter by location, job type, eligibility, salary range, deadline, and status; sort by newest, deadline, or salary; View Details modal; already-applied and inactive/expired guards.
-- **Application Tracking**: Prevent duplicate/inactive/expired applies, enforced status transition rules (`APPLIED` → `UNDER_REVIEW` → `SHORTLISTED` → `SELECTED` / `REJECTED`), full chronological `statusHistory`, visual progress timeline, search/filter, and student ownership enforcement.
-- **Admin Dashboard Analytics**: Real-time statistics cards and Recharts visualizations (application status pie chart and company-wise bar chart).
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Technology Stack](#technology-stack)
+- [Application Architecture](#application-architecture)
+- [Project Structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Environment Configuration](#environment-configuration)
+- [Installation and Setup](#installation-and-setup)
+- [Running with Docker](#running-with-docker)
+- [API Endpoints](#api-endpoints)
+- [Authentication and Security](#authentication-and-security)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [Future Improvements](#future-improvements)
+- [Author](#author)
+
+---
+
+## Overview
+
+PlaceTrack is a campus placement management system that helps educational institutions organize and manage their recruitment activities through a centralized web application.
+
+The application supports two primary roles:
+
+**Student**
+- Register and log in securely.
+- View and update personal profiles.
+- Browse companies and available job opportunities.
+- Search, filter, and sort job listings.
+- Apply for eligible job opportunities.
+- Track application progress and selection status.
+- View placement announcements.
+
+**Administrator**
+- Manage student records.
+- Manage company information.
+- Create and manage job postings.
+- Publish and manage placement announcements.
+- Review student applications.
+- Update application statuses.
+- Monitor placement statistics through a dashboard.
+
+---
+
+## Features
+
+### 1. Authentication and Authorization
+- Student registration and login.
+- JWT-based authentication.
+- Password hashing using BCrypt.
+- Role-based access control (STUDENT and ADMIN).
+- Protected backend endpoints.
+- Automatic handling of expired authentication tokens.
+- Password change functionality.
+
+### 2. Student Management
+- Create, view, update, and delete student records.
+- Search students by name, email, and department.
+- Filter students using academic information.
+- Manage student profile information.
+
+### 3. Company Management
+- Add and manage company information.
+- View company details.
+- Search and filter companies.
+- Prevent unsafe deletion when associated jobs exist.
+
+### 4. Job Management
+- Create and update job opportunities.
+- Associate jobs with companies.
+- Manage job descriptions and eligibility requirements.
+- Configure required skills and application deadlines.
+- Activate or deactivate job postings.
+- Search and filter available opportunities.
+
+### 5. Placement Management
+- Create and manage placement announcements.
+- Maintain placement drive information.
+- Manage drive dates and registration deadlines.
+- Configure eligibility requirements.
+- Manage announcement visibility.
+- Support UPCOMING, ONGOING, COMPLETED, and CANCELLED statuses.
+
+### 6. Job Search and Applications
+- Search jobs by title, company, and skills.
+- Filter by location, job type, eligibility, and salary.
+- Sort job listings.
+- Prevent duplicate applications.
+- Prevent applications to inactive or expired jobs.
+
+### 7. Application Tracking
+- View personal job applications.
+- Track application status.
+- Maintain chronological application status history.
+- Support application statuses:
+  - APPLIED
+  - UNDER_REVIEW
+  - SHORTLISTED
+  - SELECTED
+  - REJECTED
+- Enforce valid application status transitions.
+
+### 8. Admin Dashboard
+- View student and company statistics.
+- Monitor job and application information.
+- Display application status statistics.
+- Visualize company-wise application information using charts.
+
+---
 
 ## Technology Stack
 
-- **Backend**: Java 21, Spring Boot 4.2.0, Spring Security, JJWT 0.12.6, Spring Data JPA, Hibernate, MySQL, Maven
-- **Frontend**: React 19, Vite 8, Axios, Recharts 3, ESLint, Vitest + React Testing Library
-- **Deployment**: Docker, Docker Compose, Nginx, MySQL 8
+| Category | Technologies |
+|---|---|
+| Backend | Java 21, Spring Boot 4.2.0 |
+| Security | Spring Security, JWT, BCrypt |
+| ORM | Spring Data JPA, Hibernate |
+| Database | MySQL 8.0 |
+| Frontend | React.js 19 |
+| Build Tool | Vite 8 |
+| HTTP Client | Axios |
+| Data Visualization | Recharts 3 |
+| Backend Build | Maven |
+| Frontend Server | Nginx |
+| Containerization | Docker, Docker Compose |
+| Testing | JUnit 5, MockMvc, Vitest, React Testing Library |
+
+---
+
+## Application Architecture
+
+The application follows a client-server architecture.
+
+```text
+             STUDENT / ADMIN
+                    |
+                    v
+          React.js Frontend
+              (Vite)
+                    |
+                    v
+             Axios API Client
+                    |
+                    v
+          Spring Boot Backend
+                    |
+          +---------+---------+
+          |         |         |
+          v         v         v
+      Security  Controllers  Services
+          |         |         |
+          +---------+---------+
+                    |
+                    v
+              Spring Data JPA
+                    |
+                    v
+                MySQL 8.0
+```
+
+Docker Compose manages the frontend, backend, and MySQL services.
+
+---
 
 ## Project Structure
 
 ```text
-placementportal/
-├── src/main/java/com/aiswarya/placementportal/
-│   ├── config/          # SecurityConfig, JwtAuthenticationFilter
-│   ├── controller/      # Auth, Admin, AdminStudent, Student, Company, Job, Placement, Application
-│   ├── dto/             # Request/response DTOs with Bean Validation
-│   ├── entity/          # User, Student, Company, Job, Placement, Application, ApplicationStatusHistory
-│   ├── exception/       # ApiExceptionHandler
-│   ├── repository/      # Spring Data JPA repositories
-│   └── service/         # Auth, Jwt, StudentAccount, Application, AdminDashboard, StudentDashboard
-├── src/main/resources/
-│   ├── application.properties        # Local development configuration
-│   ├── application-prod.properties   # Production profile (env vars required)
-│   └── db/migration/                 # Non-destructive SQL migrations (V1, V2)
-├── src/test/                         # JUnit 5 + MockMvc integration tests (H2 MySQL mode)
+Placement-Management-Portal/
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/aiswarya/placementportal/
+│   │   │   ├── config/
+│   │   │   ├── controller/
+│   │   │   ├── dto/
+│   │   │   ├── entity/
+│   │   │   ├── exception/
+│   │   │   ├── repository/
+│   │   │   └── service/
+│   │   │
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       ├── application-prod.properties
+│   │       └── db/migration/
+│   │
+│   └── test/
+│
 ├── frontend/
 │   ├── src/
-│   │   ├── admin/       # api.js (central API_URL + 401 handler), AdminPages.jsx
-│   │   ├── test/        # Vitest + React Testing Library tests
-│   │   ├── App.jsx      # Auth screen & lazy-loaded role dashboards
+│   │   ├── admin/
+│   │   ├── test/
+│   │   ├── App.jsx
 │   │   ├── Dashboard.jsx
 │   │   └── AdminDashboard.jsx
+│   │
 │   ├── Dockerfile
 │   ├── nginx.conf
 │   └── vite.config.js
+│
+├── .dockerignore
+├── .env.example
+├── .gitignore
 ├── Dockerfile
 ├── docker-compose.yml
-└── .env.example
+├── mvnw
+├── mvnw.cmd
+├── pom.xml
+└── README.md
 ```
+
+---
 
 ## Prerequisites
 
-- **Local development**: Java 21+, Node.js 20+ (LTS), npm, MySQL 8.0+
-- **Docker deployment**: Docker Engine and Docker Compose v2+
+Install the following tools before running the application locally:
+
+- Java Development Kit 21 or later.
+- Node.js 20 or later.
+- npm.
+- MySQL 8.0 or later.
+- Git.
+
+For Docker-based execution:
+
+- Docker Desktop.
+- Docker Compose V2.
+
+---
 
 ## Environment Configuration
 
-Copy `.env.example` to `.env` and replace placeholder values with strong secrets (`.env` is gitignored — never commit it):
+Clone the repository:
 
 ```bash
-cp .env.example .env
+git clone https://github.com/Aiswarya-05/Placement-Management-Portal.git
 ```
 
-### Backend variables
-| Variable | Description |
+Navigate to the project directory:
+
+```bash
+cd Placement-Management-Portal
+```
+
+Create your environment configuration file.
+
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace the placeholder values with your own credentials.
+
+### Environment Variables
+
+| Variable | Purpose |
 |---|---|
-| `SPRING_PROFILES_ACTIVE` | Set to `prod` in production |
-| `SERVER_PORT` | Backend HTTP port (default `8080`) |
-| `DB_URL` | JDBC MySQL URL (use host `mysql` inside Docker Compose) |
-| `DB_USERNAME` | Database username |
-| `DB_PASSWORD` | Database password |
-| `JWT_SECRET` | Random secret string (minimum 32 bytes) |
-| `ADMIN_PASSWORD` | Initial password for `admin@gmail.com` if not yet present |
-| `FRONTEND_URL` | Allowed CORS origin(s), comma-separated |
-| `DDL_AUTO` | Hibernate schema mode (`update` preserves existing data) |
+| SPRING_PROFILES_ACTIVE | Spring Boot profile |
+| SERVER_PORT | Backend port |
+| DB_URL | MySQL JDBC connection |
+| DB_USERNAME | MySQL username |
+| DB_PASSWORD | MySQL password |
+| MYSQL_ROOT_PASSWORD | MySQL root password |
+| MYSQL_DATABASE | Database name |
+| JWT_SECRET | JWT signing secret (32+ characters) |
+| ADMIN_PASSWORD | Initial administrator password |
+| FRONTEND_URL | Allowed frontend origin |
+| DDL_AUTO | Hibernate schema configuration |
+| VITE_API_BASE_URL | Frontend API base URL |
+| FRONTEND_PORT | Frontend host port |
 
-### Frontend variables
-| Variable | Description |
-|---|---|
-| `VITE_API_BASE_URL` | Backend base URL baked into the React build (e.g. `http://localhost:8080`) |
-| `FRONTEND_PORT` | Host port mapped to Nginx container (default `5173`) |
+**Security Note:** Never upload your actual `.env` file or expose database passwords, JWT secrets, or administrator credentials in the repository.
 
-> Never put `DB_PASSWORD`, `JWT_SECRET`, or `ADMIN_PASSWORD` into `VITE_*` variables.
+---
 
-## Local Development Setup
+## Installation and Setup
 
-### 1. Database (MySQL)
-Create the database:
+### Option 1: Run Locally
+
+#### Step 1: Configure MySQL
+
+Start your MySQL server and create the database:
+
 ```sql
 CREATE DATABASE placement_portal;
 ```
-Hibernate `ddl-auto=update` creates/updates tables safely on startup. Optional SQL migration reference scripts are in `src/main/resources/db/migration/` (`V1__add_job_management_fields.sql`, `V2__add_placement_drive_fields.sql`).
 
-### 2. Backend (Spring Boot)
+Configure the database connection in the application environment.
+
+#### Step 2: Start the Backend
+
+Open a terminal in the project root:
+
 ```powershell
-# Optional: override dev defaults with environment variables
-$env:JWT_SECRET="your-random-secret-key-at-least-32-chars"
 .\mvnw.cmd spring-boot:run
 ```
-Backend runs at `http://localhost:8080`.
 
-### 3. Frontend (React + Vite)
+Backend URL:
+
+```text
+http://localhost:8080
+```
+
+#### Step 3: Start the Frontend
+
+Open another terminal:
+
 ```powershell
 cd frontend
-npm install
-npm run dev
+npm.cmd install
+npm.cmd run dev
 ```
-Frontend runs at `http://localhost:5173`.
 
-## Docker Deployment
+Frontend URL:
 
-1. Create `.env` from `.env.example` and set strong passwords and `JWT_SECRET`.
-2. Build and start all services:
-   ```bash
-   docker compose up --build -d
-   ```
-3. Check status:
-   ```bash
-   docker compose ps
-   docker compose logs -f backend
-   ```
-4. Access the app:
-   - Frontend: `http://localhost:5173` (or `FRONTEND_PORT`)
-   - Backend API: `http://localhost:8080` (or `SERVER_PORT`)
-5. Stop services (preserving database volume):
-   ```bash
-   docker compose down
-   ```
+```text
+http://localhost:5173
+```
 
-> Do **not** run `docker compose down -v` in production unless you intentionally want to wipe the `mysql_data` volume.
+---
 
-## API Overview
+## Running with Docker
 
-| Method & Path | Access | Purpose |
+Docker Compose starts all three application services.
+
+### Step 1: Configure Environment
+
+Ensure that your `.env` file contains valid database credentials, a strong JWT secret, and an administrator password.
+
+### Step 2: Build and Start Containers
+
+From the project root:
+
+```powershell
+docker compose up --build -d
+```
+
+### Step 3: Verify Container Status
+
+```powershell
+docker compose ps
+```
+
+### Step 4: View Application Logs
+
+Backend logs:
+
+```powershell
+docker compose logs -f backend
+```
+
+MySQL logs:
+
+```powershell
+docker compose logs -f mysql
+```
+
+### Step 5: Access the Application
+
+| Service | URL |
+|---|---|
+| React Frontend | http://localhost:5173 |
+| Spring Boot Backend | http://localhost:8080 |
+| MySQL | localhost:3306 |
+
+### Step 6: Stop Containers
+
+```powershell
+docker compose down
+```
+
+**Important:** This command preserves the MySQL data volume. Avoid `docker compose down -v` unless you intentionally want to delete the database volume.
+
+---
+
+## API Endpoints
+
+The following table summarizes the main API routes.
+
+| Method | Endpoint | Access |
 |---|---|---|
-| `POST /api/auth/register` | Public | Register a new `STUDENT` account |
-| `POST /api/auth/login` | Public | Login; returns plain-string JWT token |
-| `PUT /api/auth/change-password` | Authenticated | Change current user password |
-| `GET/PUT /api/students/profile` | STUDENT | View/update own profile |
-| `GET /api/students/dashboard` | STUDENT | Student overview metrics |
-| `GET/POST/PUT/DELETE /api/admin/students` | ADMIN | Student CRUD + search/filter |
-| `GET /api/companies`, `GET /api/companies/{id}` | ADMIN, STUDENT | List/search/view companies |
-| `POST/PUT/DELETE /api/companies` | ADMIN | Manage companies (`409` if jobs exist) |
-| `GET /api/jobs`, `GET /api/jobs/{id}` | ADMIN, STUDENT | Search/filter/sort/view jobs |
-| `POST/PUT/DELETE /api/jobs` | ADMIN | Manage jobs (`409` if applications exist) |
-| `GET /api/placements`, `GET /api/placements/{id}` | ADMIN, STUDENT | View drives (students see active only) |
-| `POST/PUT/DELETE /api/placements` | ADMIN | Manage placement announcements |
-| `POST /api/applications/{jobId}` | STUDENT | Apply for active open job |
-| `GET /api/applications/my-applications` | STUDENT | Own applications + search/filter |
-| `GET /api/applications/{id}` | ADMIN, owner STUDENT | Single application + status history |
-| `GET /api/admin/dashboard` | ADMIN | Admin summary statistics |
-| `GET /api/admin/applications` | ADMIN | All applications + search/filter |
-| `PUT /api/admin/applications/{id}/status` | ADMIN | Update status with transition rules |
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| PUT | `/api/auth/change-password` | Authenticated |
+| GET / PUT | `/api/students/profile` | Student |
+| GET | `/api/students/dashboard` | Student |
+| GET / POST / PUT / DELETE | `/api/admin/students` | Admin |
+| GET | `/api/companies` | Student / Admin |
+| POST / PUT / DELETE | `/api/companies` | Admin |
+| GET | `/api/jobs` | Student / Admin |
+| POST / PUT / DELETE | `/api/jobs` | Admin |
+| GET | `/api/placements` | Student / Admin |
+| POST / PUT / DELETE | `/api/placements` | Admin |
+| POST | `/api/applications/{jobId}` | Student |
+| GET | `/api/applications/my-applications` | Student |
+| GET | `/api/applications/{id}` | Owner / Admin |
+| GET | `/api/admin/dashboard` | Admin |
+| GET | `/api/admin/applications` | Admin |
+| PUT | `/api/admin/applications/{id}/status` | Admin |
 
-### Authentication Usage
-Include the JWT returned by `POST /api/auth/login` on protected requests:
+---
+
+## Authentication and Security
+
+The application uses JWT-based authentication and role-based authorization.
+
+Security mechanisms include:
+
+- BCrypt password hashing.
+- JWT token generation and validation.
+- Stateless authentication.
+- Role-based authorization.
+- Protected administrative endpoints.
+- Student data ownership checks.
+- Duplicate application prevention.
+- Validation of application status transitions.
+- Expired-token handling.
+
+### Authentication Flow
+
+1. A user registers or logs in.
+2. The backend validates the credentials.
+3. A JWT token is generated.
+4. The frontend uses the token for authenticated requests.
+5. The backend validates the token and user role.
+6. Access is granted according to the user's permissions.
+
+Protected API requests use:
+
 ```http
 Authorization: Bearer <your-jwt-token>
 ```
 
-### Default Admin Bootstrap
-On first startup, if `admin@gmail.com` does not exist in `users`, it is created with the value of `ADMIN_PASSWORD` (set this via environment variable in production). Public registration can only create `STUDENT` accounts.
+Public registration creates STUDENT accounts. Administrator access is provisioned separately.
 
-## Running Tests
+---
 
-### Backend (JUnit 5 + MockMvc + H2 MySQL mode)
+## Testing
+
+### Backend Tests
+
+Run backend tests:
+
 ```powershell
 .\mvnw.cmd clean test
+```
+
+Build the backend:
+
+```powershell
 .\mvnw.cmd package
 ```
 
-### Frontend (Vitest + React Testing Library + ESLint)
+### Frontend Tests
+
+Navigate to the frontend directory:
+
 ```powershell
 cd frontend
-npm run lint
-npm run test
-npm run build
 ```
+
+Run lint checks:
+
+```powershell
+npm.cmd run lint
+```
+
+Run frontend tests:
+
+```powershell
+npm.cmd run test
+```
+
+Build the frontend:
+
+```powershell
+npm.cmd run build
+```
+
+---
 
 ## Troubleshooting
 
-- **Backend fails with `jwt.secret must be at least 32 bytes long`**: Set `JWT_SECRET` to a random string of 32+ characters.
-- **CORS error in browser**: Ensure `FRONTEND_URL` matches the exact origin serving the frontend (e.g. `http://localhost:5173`, no trailing slash).
-- **401 Unauthorized on frontend**: Your JWT may have expired; log in again.
-- **PowerShell blocks `npm`**: Use `npm.cmd` and `npx.cmd` on Windows PowerShell when execution policies restrict `.ps1` scripts.
-- **Cannot delete company/job (`409 Conflict`)**: Delete child jobs before deleting a company, or deactivate jobs that already have student applications.
+| Problem | Suggested Solution |
+|---|---|
+| JWT secret validation error | Configure a random JWT secret with at least 32 characters. |
+| Database connection failure | Check MySQL status and database credentials. |
+| CORS error | Verify the FRONTEND_URL setting. |
+| 401 Unauthorized | Log in again if the JWT has expired. |
+| 403 Forbidden | Verify the authenticated user's role and endpoint permissions. |
+| Port already in use | Change the corresponding port configuration. |
+| npm execution policy error | Use `npm.cmd` in PowerShell. |
+| Docker container failure | Inspect logs using `docker compose logs`. |
+
+---
+
+## Future Improvements
+
+Potential improvements for future development:
+
+- Cloud deployment and public application access.
+- Automated CI/CD workflows.
+- Additional automated integration and end-to-end tests.
+- Improved reporting and analytics.
+- Resume upload and document management.
+- Email notifications for placement updates.
+
+---
+
+## Author
+
+**Aiswarya S**
+
+Computer Science and Engineering Student
+
+GitHub: [Aiswarya-05](https://github.com/Aiswarya-05)
+
+Project Repository: [Placement Management Portal](https://github.com/Aiswarya-05/Placement-Management-Portal)
+
+---
+
+*Developed as a full-stack learning project to explore Java backend development, React frontend development, database management, authentication, and containerization.*
