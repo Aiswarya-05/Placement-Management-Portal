@@ -12,7 +12,9 @@ Built using **Java 21, Spring Boot, React.js, MySQL, and Docker**.
 - [Features](#features)
 - [Technology Stack](#technology-stack)
 - [Application Architecture](#application-architecture)
+- [Database Overview](#database-overview)
 - [Project Structure](#project-structure)
+- [Screenshots](#screenshots)
 - [Prerequisites](#prerequisites)
 - [Environment Configuration](#environment-configuration)
 - [Installation and Setup](#installation-and-setup)
@@ -169,6 +171,22 @@ The application follows a client-server architecture.
 ```
 
 Docker Compose manages the frontend, backend, and MySQL services.
+
+---
+
+## Database Overview
+
+The application uses **MySQL 8.0** with **Spring Data JPA / Hibernate** (`ddl-auto=update`). Non-destructive reference migration scripts are available in `src/main/resources/db/migration/`.
+
+| Table | Purpose | Key Relationships / Constraints |
+|---|---|---|
+| `users` | Authentication accounts (`id`, `name`, `email`, BCrypt `password`, `role`) | `email` unique; `role` is `STUDENT` or `ADMIN` |
+| `students` | Student profile records (`id`, `name`, `email`, `department`, `cgpa`) | `email` unique; kept in sync with `users` |
+| `companies` | Recruiting companies (`id`, `name`, `location`, `website`, `description`) | One-to-many with `jobs` (`409` delete protection when jobs exist) |
+| `jobs` | Job openings (`title`, `location`, `job_type`, `salary`, `eligibility`, `required_skills`, `application_deadline`, `active`) | `@ManyToOne` FK `company_id` → `companies.id` |
+| `placements` | Standalone placement drives/announcements (`company_name`, `job_role`, `location`, `salary`, `eligibility`, `required_skills`, `drive_date`, `registration_deadline`, `status`, `active`) | Intentionally standalone (no FK to `companies`); inactive drives hidden from students |
+| `applications` | Student job applications (`student_id`, `job_id`, `status`, `applied_at`) | Unique constraint `(student_id, job_id)` prevents duplicates |
+| `application_status_history` | Chronological audit log of status changes (`application_id`, `status`, `changed_at`) | Ordered by `changed_at ASC, id ASC` |
 
 ---
 
@@ -442,6 +460,14 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 Public registration creates STUDENT accounts. Administrator access is provisioned separately.
+
+---
+
+## Screenshots
+
+| Login / Portal Preview 1 | Portal Preview 2 | Portal Preview 3 |
+|---|---|---|
+| ![Screenshot 1](Screenshot%202026-12-26%20124116.png) | ![Screenshot 2](Screenshot%202026-12-26%20124130.png) | ![Screenshot 3](Screenshot%202026-12-26%20124147.png) |
 
 ---
 
