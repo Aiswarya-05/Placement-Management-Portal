@@ -1,87 +1,40 @@
 # Placement Portal — Project Audit
 
-Audit date: 19 December 2026. This report describes the codebase as it existed before the approved follow-up work. It does not treat a screen or endpoint as complete unless both sides were already wired to real data.
+Last updated: 28 December 2026. This report reflects the verified state of the codebase after completing Modules 1–10 and the security cleanup pass.
 
 ## Stack and layout
 
-- Backend: Java 21, Spring Boot 4.2.0, Spring Security, JWT (jjwt 0.12.6), Spring Data JPA, MySQL. Package root: `com.aiswarya.placementportal`.
-- Frontend: React 19, Vite, Axios on the student portal, `fetch` on the admin portal, Recharts. Screens live in `frontend/src` with no router. `App.jsx` chooses login, student dashboard, or admin dashboard from the JWT `role` claim.
-- Tests: `PlacementportalApplicationTests.contextLoads` only. It starts the full application, so it needs MySQL and a JWT secret.
+- **Backend**: Java 21, Spring Boot 4.2.0, Spring Security, JWT (`jjwt 0.12.6`), Spring Data JPA, MySQL 8.0 (H2 MySQL compatibility mode for automated tests). Package root: `com.aiswarya.placementportal`.
+- **Frontend**: React 19, Vite 8, Axios (student portal), `fetch` helper (`frontend/src/admin/api.js`), Recharts 3. Lazy-loaded role dashboards (`Dashboard.jsx` and `AdminDashboard.jsx`) with a Student / Admin login toggle in `App.jsx`.
+- **Deployment**: Multi-stage Dockerfiles (`Dockerfile`, `frontend/Dockerfile`), Nginx (`frontend/nginx.conf`), `docker-compose.yml` (`mysql` with persistent `mysql_data` volume & healthcheck, `backend`, `frontend`), `application-prod.properties`, and `.env.example`.
 
-## Feature status
+## Module status
 
-| Feature | Status | Evidence |
+| Module | Status | Notes |
 |---|---|---|
-| Student registration and login | Implemented | `POST /api/auth/register` creates a `users` row with role `STUDENT` and a `students` row. Passwords are BCrypt hashed. `POST /api/auth/login` returns a 24-hour JWT. |
-| Admin login | Implemented | `PlacementportalApplication` creates `admin@gmail.com` when that email is missing. |
-| Student profile and overview | Implemented | `GET/PUT /api/students/profile`, `GET /api/students/dashboard`. The student UI loads and edits name, department, and CGPA. |
-| Student job, company, and placement lists | Implemented | Read-only calls to `/api/jobs`, `/api/companies`, and `/api/placements`. |
-| Apply for a job | Implemented | `POST /api/applications/{jobId}` rejects a duplicate student/job pair. |
-| My applications | Partial | Current status and `appliedAt` only. No status history. |
-| Admin dashboard and application review | Implemented | Stats, charts, and status updates use `/api/admin/dashboard` and `/api/admin/applications`. |
-| Admin student management | Partial | `GET` and `DELETE /api/admin/students` exist. Add and edit exist only on `/api/students`, do not create a login user, and have no admin screen. |
-| Admin company management | Partial | `/api/companies` create, read, update, and delete work and are validated. No admin screen. |
-| Admin job management | Partial | `/api/jobs` create, read, update, and delete work and are validated. No admin screen. Listing throws if a job has no company. |
-| Admin placement management | Partial | `/api/placements` create, read, update, and delete work. No validation and no admin screen. Records are drive announcements, not links to a student or application. |
-| Student job search and filtering | Missing | `GET /api/jobs` returns every job. The student page has no filter controls. |
-| Application status history | Missing | `applications.status` stores only the latest value. |
+| 1. Admin Student Management | Completed | Full CRUD, search/filter (`keyword`, `department`, `minCgpa`), case-insensitive email normalization, `users` + `students` sync, cascade delete with inline confirm. |
+| 2. Admin Company Management | Completed | Full CRUD, search/filter (`keyword`, `location`), details panel, `409 Conflict` when jobs reference the company. |
+| 3. Admin Job Management | Completed | Full CRUD, `eligibility`, `requiredSkills`, `applicationDeadline`, `active` status, search/filter, `409 Conflict` delete protection when applications exist. |
+| 4. Admin Placement Management | Completed | Standalone drive/announcement module (no FK to `Company`), status (`UPCOMING`, `ONGOING`, `COMPLETED`, `CANCELLED`), drive date, deadline validation, active toggle; inactive drives hidden from students. |
+| 5. Student Job Search & Filtering | Completed | Search by title/company/skills; filter by location, job type, eligibility, salary range, deadline, status; sorting (`newest`, `deadline`, `salary_desc`); View Details modal; already-applied & inactive/expired guards. |
+| 6. Application Tracking | Completed | Enforced status transitions (`APPLIED` → `UNDER_REVIEW` → `SHORTLISTED` → `SELECTED` / `REJECTED`), chronological `statusHistory`, visual progress timeline, search/filter, ownership check (`403`). |
+| 7. Authentication & Authorization | Completed | BCrypt passwords, plain-string JWT preserved on `POST /api/auth/login`, single-pass JWT parsing with DB user/role reload, `PUT /api/auth/change-password`, configurable CORS, Student/Admin login toggle, expired JWT & `401` auto-logout. |
+| 8. Backend & Frontend Testing | Completed | 18 JUnit 5 + MockMvc backend tests across 9 classes; 12 Vitest + React Testing Library frontend tests across 3 files. |
+| 9. UI Improvements | Completed | Consistent design tokens in `index.css`, proper title/meta in `index.html`, `:focus-visible` & `aria-current="page"`, 0 ESLint errors/warnings. |
+| 10. Deployment Preparation | Completed | `application-prod.properties`, `.env.example`, Dockerfiles, `nginx.conf`, `docker-compose.yml`, `README.md`, lazy-loaded bundles (~65% smaller initial JS). |
 
-## Data relationships
+## Security configuration status
 
-```text
-users.email          unique login identity (name, bcrypt password, role)
-students.email       profile; not unique; unused password column
-companies 1──* jobs  jobs.company_id foreign key
-applications         student_id and job_id are plain columns, unique together
-placements           standalone columns; no student, job, or application link
-```
+- **No hardcoded fallback secrets** remain in `src/main/resources/application.properties` or `src/main/resources/application-prod.properties` (`DB_PASSWORD`, `JWT_SECRET`, and `ADMIN_PASSWORD` must be provided via environment variables).
+- **`.env` is gitignored** and was never committed in git history.
+- **Public registration** (`POST /api/auth/register`) always creates `STUDENT` accounts and cannot self-assign `ADMIN`.
+- **Passwords** are BCrypt hashed and excluded from JSON responses via `@JsonIgnore`.
+- **Error responses** suppress stack traces, exception names, and default server error messages.
+- **Frontend safety**: Only `VITE_API_BASE_URL` (and legacy `VITE_API_URL`) is passed to the Vite build; no backend secrets are exposed.
 
-Deleting a student or job leaves application rows behind. The application list then fails because it requires both the student and the job to still exist. Deleting a company that still has jobs fails on the foreign key and is not turned into a clear API error. `deleteById` for a missing row is also an unhandled server error.
+## Automated verification summary
 
-`Application.onCreate()` sets `APPLIED` and `appliedAt` for a new application.
-
-## API map
-
-| Method and path | Role | Notes |
-|---|---|---|
-| `POST /api/auth/register`, `POST /api/auth/login` | Public | Manual checks in `AuthService`. DTOs have no bean validation. |
-| `GET/PUT /api/students/profile`, `GET /api/students/dashboard` | STUDENT | Profile update is validated. |
-| `GET/POST /api/students`, `GET/PUT/DELETE /api/students/{id}` | ADMIN | Binds the `Student` entity. Create does not create `users`. |
-| `GET/DELETE /api/admin/students`, `GET /api/admin/students/{id}` | ADMIN | No create or update. |
-| `GET /api/admin/dashboard` | ADMIN | Counts from the database. |
-| `GET /api/admin/applications`, `PUT /api/admin/applications/{id}/status` | ADMIN | JSON body `{ "status": "..." }`. This is what the admin UI calls. |
-| `POST /api/applications/{jobId}`, `GET /api/applications/my-applications` | STUDENT | |
-| `GET /api/applications/all`, `PUT /api/applications/{id}/status?status=` | ADMIN | Second status API. The query-parameter form is not used by the UI. |
-| `GET /api/companies`, `/api/jobs`, `/api/placements` | ADMIN or STUDENT | |
-| Other company, job, and placement methods | ADMIN | Company and job bodies are validated. Placement body is the entity. |
-
-## Security findings
-
-- JWT signature checks, Bearer parsing, BCrypt login, stateless sessions, and URL role rules are in place. `hasRole("ADMIN")` and `hasRole("STUDENT")` match the `ROLE_` authority added by the filter.
-- The filter trusts the `role` claim. It does not reload the user, so a token keeps a role after that user is removed.
-- Authentication failures return 401. A forbidden role gets Spring Security's default 403 response, not the JSON `{ "message" }` shape used by `ApiExceptionHandler`.
-- `application.properties` contains MySQL user `root` and password `root`. `jwt.secret` is `${JWT_SECRET}` with no local default, so startup fails until that variable is set. The signing key must be at least 32 bytes.
-- The bootstrap admin password is hardcoded in `PlacementportalApplication`.
-- `students.password` can be stored from the admin student write path, separate from the hashed `users.password`.
-- `@CrossOrigin` on the company and job controllers is unrestricted. The security CORS configuration allows `http://localhost:5173`.
-- `server.error.include-message=always` and Spring Security debug logging are enabled.
-- Company, job, and student-profile writes are validated. Student admin writes, placement writes, and auth requests are not.
-
-## Frontend gaps
-
-- Admin sidebar contains only Dashboard. Students, companies, jobs, and placements cannot be managed in the UI.
-- Available Jobs renders the full list with no search or filters.
-- My Applications and the admin table show the current status only.
-
-## Bugs that block reliable use of the missing screens
-
-1. Orphan applications make `GET /api/admin/applications` and `GET /api/applications/my-applications` fail after a student or job delete.
-2. `JobController` assumes every job has a company.
-3. Missing-id deletes and foreign-key failures surface as unhandled server errors.
-4. An admin-created student on `/api/students` cannot log in, because no `users` row is created.
-5. Changing a student email does not update `users.email`.
-6. `GET /api/students/profile` prints a debug line and throws `RuntimeException` when the profile is missing, which bypasses the API error handler.
-
-## Approved follow-up (not done at audit time)
-
-Keep the current routes, entities, and dashboards. Externalize secrets, load the database role during JWT authentication, return JSON 401 and 403, validate admin student and placement writes, and make deletes consistent. Add admin create and edit on `/api/admin/students` through one shared student service that also maintains `users`. Add optional filters on `GET /api/jobs`. Record application status history and return it on the existing application responses. Add admin screens and student filter plus history UI. Then run the backend test and the frontend production build.
+- Backend (`.\mvnw.cmd test`): **18/18 passed** (`BUILD SUCCESS`)
+- Frontend lint (`npm run lint`): **0 errors, 0 warnings**
+- Frontend tests (`npm test`): **12/12 passed**
+- Frontend build (`npm run build`): **passed** (`index` chunk ~`285 kB`, lazy-loaded `Dashboard` ~`28 kB`, `AdminDashboard` ~`505 kB`)
